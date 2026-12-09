@@ -12,7 +12,7 @@ const { saveVerdict } = require("./saveVerdict");
 // Loads the problem and cases, then runs them. Throws if it cannot judge.
 async function judgeCases(submission) {
    const problem = await Problem.findById(submission.problemId).select(
-      "timeLimitMs memoryLimitMb comparisonMode",
+      "timeLimitMs memoryLimitMb",
    );
 
    const filter = { problemId: submission.problemId };

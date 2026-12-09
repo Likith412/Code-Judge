@@ -4,7 +4,6 @@ const LANGUAGES = ["java"];
 // The ones the worker has an image for. Keep in step with RUNNERS in judge/dockerRunner.js.
 const JUDGED_LANGUAGES = ["java"];
 const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
-const COMPARISON_MODES = ["EXACT", "TRIM"];
 
 // A submission waits, runs, then lands on exactly one verdict.
 const PENDING_STATUSES = ["QUEUED", "RUNNING"];
@@ -27,7 +26,6 @@ module.exports = {
    LANGUAGES,
    JUDGED_LANGUAGES,
    DIFFICULTIES,
-   COMPARISON_MODES,
    PENDING_STATUSES,
    VERDICTS,
    SUBMISSION_STATUSES,

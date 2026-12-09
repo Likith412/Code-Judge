@@ -33,7 +33,7 @@ async function runCases(submission, problem, cases) {
       for (const [index, testCase] of cases.entries()) {
          const position = index + 1;
          const raw = await runner.runOne(box, testCase, limits);
-         const verdict = caseVerdict(raw, testCase, problem.comparisonMode);
+         const verdict = caseVerdict(raw, testCase);
 
          if (submission.isSampleRun) {
             samples.push(sampleResult(position, testCase, raw, verdict));

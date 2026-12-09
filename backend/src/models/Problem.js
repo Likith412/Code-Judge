@@ -1,10 +1,6 @@
 const { Schema, model } = require("mongoose");
 
-const {
-   LANGUAGES,
-   DIFFICULTIES,
-   COMPARISON_MODES,
-} = require("../utils/constants");
+const { LANGUAGES, DIFFICULTIES } = require("../utils/constants");
 
 // Sorting on the word would put HARD between EASY and MEDIUM.
 const DIFFICULTY_RANK = { EASY: 1, MEDIUM: 2, HARD: 3 };
@@ -67,12 +63,6 @@ const problemSchema = new Schema(
 
       timeLimitMs: { type: Number, required: true, default: 2000 },
       memoryLimitMb: { type: Number, required: true, default: 256 },
-      comparisonMode: {
-         type: String,
-         enum: COMPARISON_MODES,
-         required: true,
-         default: "TRIM",
-      },
 
       // Copy of the test case count, so the list page needs no join.
       testCaseCount: { type: Number, required: true, default: 0, min: 0 },

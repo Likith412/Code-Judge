@@ -19,7 +19,7 @@ function crashMessage(raw, testCase) {
    return `${what}\n\nThe full error is not shown for a hidden test.`;
 }
 
-function caseVerdict(raw, testCase, comparisonMode) {
+function caseVerdict(raw, testCase) {
    if (raw.timedOut) return { status: "TIME_LIMIT_EXCEEDED" };
    if (raw.outOfMemory) return { status: "MEMORY_LIMIT_EXCEEDED" };
 
@@ -34,11 +34,7 @@ function caseVerdict(raw, testCase, comparisonMode) {
       return { status: "RUNTIME_ERROR", message: crashMessage(raw, testCase) };
    }
 
-   const passed = outputMatches(
-      raw.stdout,
-      testCase.expectedOutput,
-      comparisonMode,
-   );
+   const passed = outputMatches(raw.stdout, testCase.expectedOutput);
 
    return { status: passed ? "ACCEPTED" : "WRONG_ANSWER" };
 }

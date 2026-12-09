@@ -134,7 +134,6 @@ const problemDetail = (problem, samples, solved = null) => ({
    tags: problem.tags,
    timeLimitMs: problem.timeLimitMs,
    memoryLimitMb: problem.memoryLimitMb,
-   comparisonMode: problem.comparisonMode,
    testCaseCount: problem.testCaseCount,
    sampleTestCases: samples.map(sampleCase),
    acceptanceRate: acceptanceRate(problem.stats),

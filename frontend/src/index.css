@@ -292,7 +292,7 @@ textarea.input {
    resize: vertical;
 }
 
-/* Buttons joined into one control, for difficulty and comparison mode. */
+/* Buttons joined into one control, for difficulty. */
 .seg {
    display: inline-flex;
    overflow: hidden;

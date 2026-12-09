@@ -2,11 +2,7 @@ const { z } = require("zod");
 
 const { objectId, dropEmpty, boolQuery, noDuplicates } = require("./common");
 const { isSlug } = require("../utils/slug");
-const {
-   LANGUAGES,
-   DIFFICULTIES,
-   COMPARISON_MODES,
-} = require("../utils/constants");
+const { LANGUAGES, DIFFICULTIES } = require("../utils/constants");
 
 // Room for 2 * 10^5 numbers, under the 8mb test case body limit in app.js.
 const MAX_CASE_CHARS = 3_000_000;
@@ -145,7 +141,6 @@ const createProblemSchema = z.object({
    tags: tags.optional(),
    timeLimitMs: timeLimitMs.optional(),
    memoryLimitMb: memoryLimitMb.optional(),
-   comparisonMode: z.enum(COMPARISON_MODES).optional(),
 });
 
 const updateProblemSchema = z
@@ -162,7 +157,6 @@ const updateProblemSchema = z
       tags: tags.optional(),
       timeLimitMs: timeLimitMs.optional(),
       memoryLimitMb: memoryLimitMb.optional(),
-      comparisonMode: z.enum(COMPARISON_MODES).optional(),
       isPublished: z.boolean().optional(),
    })
    .refine((value) => Object.keys(value).length > 0, "Nothing to change");

@@ -18,7 +18,6 @@ const EMPTY_DRAFT = {
    tagsText: "",
    timeLimitMs: 2000,
    memoryLimitMb: 256,
-   comparisonMode: "TRIM",
    constraints: [],
    examples: [],
    supportedLanguages: ["java"],
@@ -34,7 +33,6 @@ const toDraft = (problem) => ({
    tagsText: problem.tags.join(", "),
    timeLimitMs: problem.timeLimitMs,
    memoryLimitMb: problem.memoryLimitMb,
-   comparisonMode: problem.comparisonMode,
    constraints: problem.constraints,
    examples: problem.examples.map((example) => ({
       input: example.input,
@@ -57,7 +55,6 @@ function toBody(draft) {
          .filter(Boolean),
       timeLimitMs: Number(draft.timeLimitMs),
       memoryLimitMb: Number(draft.memoryLimitMb),
-      comparisonMode: draft.comparisonMode,
       constraints: draft.constraints.map((line) => line.trim()).filter(Boolean),
       examples: draft.examples
          .filter((example) => example.input || example.output)

@@ -8,10 +8,6 @@ import "./index.css";
 
 const LANGUAGES = Object.keys(LANG_LABEL);
 const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
-const COMPARISONS = [
-   { value: "TRIM", label: "Trim" },
-   { value: "EXACT", label: "Exact" },
-];
 
 // The same editor users type in, without the extras a short snippet needs.
 const STARTER_OPTIONS = {
@@ -179,13 +175,6 @@ const ProblemForm = ({ draft, onChange, errors, isNew }) => {
                />
 
                {renderFieldError("memoryLimitMb")}
-            </div>
-
-            <div className="field">
-               <label>Output comparison</label>
-               {renderSeg(COMPARISONS, draft.comparisonMode, (value) =>
-                  set({ comparisonMode: value }),
-               )}
             </div>
          </div>
       </div>
