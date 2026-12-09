@@ -46,9 +46,9 @@ function assertLanguage(problem, language) {
       throw ApiError.badRequest("This problem does not take that language");
    }
 
-   // The worker only knows Java until phase 8.
+   // A language in the schema that the worker has no image for.
    if (!JUDGED_LANGUAGES.includes(language)) {
-      throw ApiError.badRequest("Only Java can run for now");
+      throw ApiError.badRequest("The judge cannot run that language");
    }
 }
 

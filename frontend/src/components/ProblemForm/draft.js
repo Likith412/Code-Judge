@@ -22,7 +22,7 @@ const EMPTY_DRAFT = {
    constraints: [],
    examples: [],
    supportedLanguages: ["java"],
-   starterCode: { java: JAVA_STARTER, python: "", cpp: "" },
+   starterCode: { java: JAVA_STARTER },
 };
 
 // The server's shape into the form's shape.
@@ -42,7 +42,7 @@ const toDraft = (problem) => ({
       explanation: example.explanation || "",
    })),
    supportedLanguages: problem.supportedLanguages,
-   starterCode: { java: "", python: "", cpp: "", ...problem.starterCode },
+   starterCode: { java: "", ...problem.starterCode },
 });
 
 // The form back into a request body. Empty rows are dropped, not sent.

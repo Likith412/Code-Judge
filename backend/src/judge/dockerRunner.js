@@ -23,16 +23,26 @@ const BOX_LABEL = "code-judge.box";
 
 const MB = 1024 * 1024;
 
-// One image per language. Keep JUDGED_LANGUAGES in utils/constants.js in step.
+// javac gets this much. The box drops to the problem's limit before the first run.
+const COMPILE_MEMORY_MB = 512;
+
+// Crash signals: exit code 128 + the signal.
+const SIGNAL_NAMES = {
+   134: "Aborted (SIGABRT)",
+   135: "Bus error (SIGBUS)",
+   136: "Floating point exception (SIGFPE)",
+   139: "Segmentation fault (SIGSEGV)",
+};
+
+// One image per language, in step with JUDGED_LANGUAGES. caughtOom: a runtime that notices memory first.
 const RUNNERS = {
    java: {
       image: "code-judge-java",
       file: "Main.java",
-      // Too many threads also says OutOfMemoryError. Treat that as a crash.
-      outOfMemory: (stderr) =>
-         stderr.includes("java.lang.OutOfMemoryError") &&
-         !stderr.includes("unable to create native thread"),
-      // Only names from this list are shown, so hidden test input never leaks.
+      // The JVM caps its own heap. Too many threads says OutOfMemoryError too, but is a crash.
+      caughtOom:
+         /java\.lang\.OutOfMemoryError(?!: unable to create native thread)/,
+      // Only names from these lists are shown, so hidden test input never leaks.
       crashNames: [
          "ArithmeticException",
          "ArrayIndexOutOfBoundsException",
@@ -53,7 +63,7 @@ const RUNNERS = {
    },
 };
 
-// Exit codes used by judge.sh.
+// Exit codes used by judge.sh. 137 is a SIGKILL, from the kernel when memory runs out.
 const EXIT = { COMPILE_ERROR: 20, TIMEOUT: 124, KILLED: 137 };
 
 // Enough room for any correct answer.
@@ -63,13 +73,13 @@ const outputLimitFor = (expectedOutput) =>
       Math.max(OUTPUT_MIN_BYTES, 2 * Buffer.byteLength(expectedOutput) + 1024),
    );
 
-// Returns a known crash name or null. Never the raw stderr.
-function crashName(language, stderr) {
-   return (
-      RUNNERS[language].crashNames.find((name) =>
-         new RegExp(`\\b${name}\\b`).test(stderr),
-      ) || null
+// Returns a known crash name, then a signal name, or null. Never the raw stderr.
+function crashName(language, stderr, code) {
+   const named = RUNNERS[language].crashNames.find((name) =>
+      new RegExp(`\\b${name}\\b`).test(stderr),
    );
+
+   return named || SIGNAL_NAMES[code] || null;
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -101,6 +111,9 @@ function destroy(box) {
 }
 
 async function startBox(language, { memoryLimitMb }) {
+   // Room for the compiler first. limitMemory lowers it before any test runs.
+   const memory = Math.max(memoryLimitMb, COMPILE_MEMORY_MB) * MB;
+
    const container = await docker.createContainer({
       Image: RUNNERS[language].image,
       name: `cj-${crypto.randomUUID().slice(0, 13)}`,
@@ -110,9 +123,9 @@ async function startBox(language, { memoryLimitMb }) {
       HostConfig: {
          NetworkMode: "none",
          AutoRemove: true,
-         Memory: memoryLimitMb * MB,
+         Memory: memory,
          // Same as memory, so there is no swap.
-         MemorySwap: memoryLimitMb * MB,
+         MemorySwap: memory,
          NanoCpus: 1e9,
          PidsLimit: 64,
          ReadonlyRootfs: true,
@@ -126,7 +139,8 @@ async function startBox(language, { memoryLimitMb }) {
       },
    });
 
-   const box = { container, language, dead: false };
+   // died: it stopped on its own, which only a memory kill does. oomKills: the kernel's count last seen.
+   const box = { container, language, dead: false, died: false, oomKills: 0 };
 
    try {
       await container.start();
@@ -139,10 +153,26 @@ async function startBox(language, { memoryLimitMb }) {
    return box;
 }
 
-// The exit code shows up just after the output stream closes.
-async function exitCode(execution) {
+// The kernel can kill the box's init too, and Docker removes the box. Nothing else stops it.
+function noteGone(box, err) {
+   if (err.statusCode !== 404 && err.statusCode !== 409) throw err;
+
+   box.dead = true;
+   box.died = true;
+}
+
+// The exit code shows up just after the output stream closes. Null if the box went with it.
+async function exitCode(box, execution) {
    for (let attempt = 0; attempt < 50; attempt += 1) {
-      const info = await execution.inspect();
+      let info;
+
+      try {
+         info = await execution.inspect();
+      } catch (err) {
+         noteGone(box, err);
+
+         return null;
+      }
 
       if (!info.Running) return info.ExitCode;
 
@@ -212,7 +242,7 @@ async function exec(
 
    return {
       // A killed box has no exit code.
-      code: box.dead ? null : await exitCode(execution),
+      code: box.dead ? null : await exitCode(box, execution),
       timedOut,
       overflow,
       stdout: stdout.text(),
@@ -253,6 +283,8 @@ async function prepare(language, sourceCode, limits) {
          throw new Error(`The compile step exited with ${compile.code}`);
       }
 
+      await limitMemory(box, limits.memoryLimitMb);
+
       return { box, compileError: null };
    } catch (err) {
       await destroy(box);
@@ -261,11 +293,65 @@ async function prepare(language, sourceCode, limits) {
    }
 }
 
-// Total CPU used in the box so far, from Docker stats.
-async function cpuNanos(box) {
-   const stats = await box.container.stats({ stream: false, "one-shot": true });
+// The compiler had room to spare. The program gets the problem's limit only.
+async function limitMemory(box, memoryLimitMb) {
+   if (memoryLimitMb >= COMPILE_MEMORY_MB) return;
 
-   return stats.cpu_stats.cpu_usage.total_usage;
+   await box.container.update({
+      Memory: memoryLimitMb * MB,
+      MemorySwap: memoryLimitMb * MB,
+   });
+}
+
+// True when the kernel's memory-kill count rose since the last look.
+async function killedForMemory(box) {
+   let read;
+
+   try {
+      read = await exec(box, ["cat", "/sys/fs/cgroup/memory.events"], {
+         timeoutMs: 5_000,
+      });
+   } catch (err) {
+      noteGone(box, err);
+   }
+
+   if (box.died) return true;
+
+   const match = /^oom_kill (\d+)$/m.exec(read.stdout);
+
+   // No cgroup v2 file to read, so a SIGKILL is taken to be the kernel's.
+   if (!match) return true;
+
+   const kills = Number(match[1]);
+   const rose = kills > box.oomKills;
+   box.oomKills = kills;
+
+   return rose;
+}
+
+// Total CPU used in the box so far, from Docker stats. Null once the box has stopped.
+async function cpuNanos(box) {
+   let stats;
+
+   try {
+      stats = await box.container.stats({ stream: false, "one-shot": true });
+   } catch (err) {
+      noteGone(box, err);
+
+      return null;
+   }
+
+   const used = stats.cpu_stats?.cpu_usage?.total_usage;
+
+   // A stopped box answers, but with no usage at all.
+   if (!used) {
+      box.dead = true;
+      box.died = true;
+
+      return null;
+   }
+
+   return used;
 }
 
 // Runs one test case. ms is CPU time, stop means the box was killed.
@@ -275,19 +361,31 @@ async function runOne(box, testCase, { timeLimitMs }) {
    const outputLimit = outputLimitFor(testCase.expectedOutput);
 
    const before = await cpuNanos(box);
+
+   if (before === null) throw new Error("The box stopped before the run");
+
    const result = await exec(
       box,
       ["/judge/judge.sh", "run", String(wallMs / 1000)],
       { input: testCase.input, timeoutMs: wallMs + WALL_GRACE_MS, outputLimit },
    );
 
-   // A killed box has no stats, so use wall time.
-   const cpuMs = box.dead
-      ? result.ms
-      : Math.round((Number(await cpuNanos(box)) - Number(before)) / 1e6);
+   // A killed or stopped box has no stats, so use wall time.
+   const after = box.dead ? null : await cpuNanos(box);
+   const cpuMs =
+      after === null
+         ? result.ms
+         : Math.round((Number(after) - Number(before)) / 1e6);
 
    // We killed it, so its exit code tells us nothing.
    const stoppedByUs = result.timedOut || result.overflow;
+
+   // After the CPU reading, so the extra look is not charged to the program.
+   const outOfMemory =
+      !stoppedByUs &&
+      (box.died ||
+         (result.code === EXIT.KILLED && (await killedForMemory(box))) ||
+         runner.caughtOom.test(result.stderr));
 
    return {
       ...result,
@@ -296,11 +394,8 @@ async function runOne(box, testCase, { timeLimitMs }) {
       outputLimit,
       timedOut:
          result.timedOut || result.code === EXIT.TIMEOUT || cpuMs > timeLimitMs,
-      // 137 means out of memory. The JVM may also catch it first.
-      outOfMemory:
-         !stoppedByUs &&
-         (result.code === EXIT.KILLED || runner.outOfMemory(result.stderr)),
-      crashName: crashName(box.language, result.stderr),
+      outOfMemory,
+      crashName: crashName(box.language, result.stderr, result.code),
       stop: box.dead,
    };
 }

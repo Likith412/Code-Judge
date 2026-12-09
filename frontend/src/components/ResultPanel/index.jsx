@@ -32,7 +32,7 @@ const ResultPanel = (props) => {
       if (!solves) return "Setters and admins cannot run or submit.";
 
       if (!runnable)
-         return `${LANG_LABEL[language] || language} cannot run yet. Switch to Java.`;
+         return `${LANG_LABEL[language] || language} cannot run on this judge.`;
 
       if (sending || pending) return "";
 

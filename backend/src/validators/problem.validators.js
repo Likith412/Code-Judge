@@ -50,8 +50,6 @@ const examples = z
 
 const starterCode = z.object({
    java: z.string().max(10_000).optional(),
-   python: z.string().max(10_000).optional(),
-   cpp: z.string().max(10_000).optional(),
 });
 
 const supportedLanguages = z

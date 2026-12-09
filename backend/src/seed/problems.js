@@ -13,22 +13,10 @@ const starter = (hint) => ({
       "   }",
       "}",
    ].join("\n"),
-   python: ["def main():", `    # ${hint}`, "    pass", "", "", "main()"].join(
-      "\n",
-   ),
-   cpp: [
-      "#include <bits/stdc++.h>",
-      "using namespace std;",
-      "",
-      "int main() {",
-      `   // ${hint}`,
-      "   return 0;",
-      "}",
-   ].join("\n"),
 });
 
-// Every starter problem reads stdin, so all three languages fit.
-const ALL_LANGUAGES = ["java", "python", "cpp"];
+// Java is the only language the judge runs.
+const ALL_LANGUAGES = ["java"];
 
 /* ---- reading and checking inputs -------------------------------------- */
 
@@ -349,7 +337,8 @@ const problems = [
       difficulty: "EASY",
       tags: ["array", "binary-search"],
       supportedLanguages: ALL_LANGUAGES,
-      timeLimitMs: 2000,
+      // A linear scan runs 0.9 to 1.8 s on the big cases, so 2 s let it pass.
+      timeLimitMs: 1000,
       memoryLimitMb: 256,
       description: [
          "Answer `q` lookups in one sorted list. For each target, print its position counting from 0, or `-1` when it is not in the list.",
@@ -404,6 +393,15 @@ const problems = [
          (() => {
             const numbers = Array.from({ length: 100000 }, (_, i) => i - 50000);
             const targets = Array.from({ length: 100000 }, (_, i) => 49999 - i);
+
+            return `100000\n${numbers.join(" ")}\n100000\n${targets.join(" ")}`;
+         })(),
+         // Every lookup scans to the end: the last number, or a gap just below it.
+         (() => {
+            const numbers = Array.from({ length: 100000 }, (_, i) => i * 2);
+            const targets = Array.from({ length: 100000 }, (_, i) =>
+               i % 2 ? 199998 : 199997,
+            );
 
             return `100000\n${numbers.join(" ")}\n100000\n${targets.join(" ")}`;
          })(),

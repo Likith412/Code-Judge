@@ -21,7 +21,7 @@ const exampleSchema = new Schema(
 
 // The code the editor opens with, one entry per language.
 const starterCodeSchema = new Schema(
-   { java: String, python: String, cpp: String },
+   { java: String },
    { _id: false },
 );
 
