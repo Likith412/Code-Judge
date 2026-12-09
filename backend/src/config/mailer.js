@@ -1,14 +1,30 @@
 const nodemailer = require("nodemailer");
 
-const { SMTP_URL, MAIL_FROM, WEB_URL } = require("./env");
+const {
+   SMTP_HOST,
+   SMTP_PORT,
+   SMTP_SECURE,
+   SMTP_USER,
+   SMTP_PASS,
+   MAIL_FROM,
+   WEB_URL,
+} = require("./env");
 const logger = require("./logger");
 
-// console:// means "do not send anything, print it instead".
-const isConsole = SMTP_URL.startsWith("console:");
+// No host means "do not send anything, print it instead".
+const isConsole = !SMTP_HOST;
 
+// Gmail shows app passwords in groups of four, so spaces are dropped.
 const transport = isConsole
    ? nodemailer.createTransport({ jsonTransport: true })
-   : nodemailer.createTransport(SMTP_URL);
+   : nodemailer.createTransport({
+        host: SMTP_HOST,
+        port: SMTP_PORT,
+        secure: SMTP_SECURE,
+        auth: SMTP_USER
+           ? { user: SMTP_USER, pass: SMTP_PASS.replace(/\s+/g, "") }
+           : undefined,
+     });
 
 async function sendMail({ to, subject, text, html, link }) {
    const info = await transport.sendMail({
@@ -34,7 +50,7 @@ async function sendMail({ to, subject, text, html, link }) {
 async function verifyMailer() {
    if (isConsole) {
       logger.warn(
-         "SMTP_URL is console://, emails are printed to the log and never sent",
+         "SMTP_HOST is empty, emails are printed to the log and never sent",
       );
 
       return;

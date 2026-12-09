@@ -20,7 +20,16 @@ const schema = z.object({
    // The only one allowed to be empty: on localhost the cookie has no domain.
    COOKIE_DOMAIN: z.string().default(""),
 
-   SMTP_URL: z.string().min(1),
+   // Empty SMTP_HOST means print emails to the log instead of sending them.
+   SMTP_HOST: z.string().default(""),
+   SMTP_PORT: z.coerce.number().int().default(587),
+   // true for port 465 (TLS from the start), false for 587 (STARTTLS).
+   SMTP_SECURE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+   SMTP_USER: z.string().default(""),
+   SMTP_PASS: z.string().default(""),
    MAIL_FROM: z.string().min(1),
 
    // Only the seed reads this, and it refuses to run in production.
